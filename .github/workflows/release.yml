@@ -267,7 +267,14 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          SOURCE_TOKEN: ${{ secrets.PRIVATE_REPO_TOKEN }}
         run: |
+          # The release's text is the source repo's docs/releases/<tag>.md at the built ref.
+          if ! GH_TOKEN="$SOURCE_TOKEN" gh api -H "Accept: application/vnd.github.raw+json" \
+              "repos/$SOURCE_REPO/contents/docs/releases/$RELEASE_TAG.md?ref=$SOURCE_REF" > notes.md; then
+            echo "::warning::no docs/releases/$RELEASE_TAG.md at $SOURCE_REF; publishing the downloads line only"
+            echo "Windows: the installer (-setup.exe) or the portable zip. macOS: the .dmg (not notarized: right-click > Open on first launch). Linux: the .tar.gz." > notes.md
+          fi
           gh release create "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Kinebrick Studio $RELEASE_TAG" \
-            --notes "Windows: the installer (-setup.exe) or the portable zip. macOS: the .dmg (not notarized: right-click > Open on first launch). Linux: the .tar.gz."
+            --notes-file notes.md
